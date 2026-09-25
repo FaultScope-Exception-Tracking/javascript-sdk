@@ -1,0 +1,35 @@
+{
+  "name": "@faultscope/browser",
+  "version": "1.0.0",
+  "description": "Browser SDK for FaultScope",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm --dts --minify && tsup src/bundle.ts --format iife --global-name FaultScope --minify --out-dir dist",
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "faultscope",
+    "exception",
+    "error",
+    "monitoring"
+  ],
+  "author": "faultscope",
+  "license": "MIT",
+  "dependencies": {
+    "rrweb": "^2.0.0-alpha.4"
+  },
+  "devDependencies": {
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0"
+  }
+}
