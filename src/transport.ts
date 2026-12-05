@@ -28,33 +28,58 @@ function authHeaders(apiKey: string): Record<string, string> {
     };
 }
 
+// Browsers cap keepalive fetch bodies (and beacons) at 64 KB in total.
+const KEEPALIVE_BODY_LIMIT = 60_000;
+
+/**
+ * POST a JSON body to a FaultScope ingest endpoint.
+ *
+ * fetch() is preferred because it can send the API key in headers. Only when
+ * fetch is unavailable do we fall back to navigator.sendBeacon(), which cannot
+ * set headers: the key then goes in ?_key= (accepted for ingest-only keys) and
+ * the body is sent as text/plain, the only JSON-capable CORS-safelisted type.
+ */
+export function postJson(url: string, apiKey: string, body: string, onFailure?: () => void): void {
+    if (typeof fetch !== 'undefined') {
+        fetch(url, {
+            method: 'POST',
+            headers: authHeaders(apiKey),
+            body,
+            keepalive: body.length < KEEPALIVE_BODY_LIMIT,
+        })
+            .then((res) => {
+                if (res.status >= 500) {
+                    onFailure?.();
+                }
+            })
+            .catch(() => onFailure?.());
+        return;
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const separator = url.includes('?') ? '&' : '?';
+        const beaconUrl = `${url}${separator}_key=${encodeURIComponent(apiKey)}`;
+        const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
+        if (!navigator.sendBeacon(beaconUrl, blob)) {
+            onFailure?.();
+        }
+        return;
+    }
+
+    onFailure?.();
+}
+
 function flushBatch(options: InitOptions, events: EventPayload[]): void {
     if (events.length === 0) {
         return;
     }
 
-    const apiKey = resolveApiKey(options);
-    const dsn = normalizeBatchDsn(options.dsn);
-    const body = JSON.stringify({ events });
-
-    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-        const blob = new Blob([body], { type: 'application/json' });
-        const beaconUrl = `${dsn}?_key=${encodeURIComponent(apiKey)}`;
-        if (navigator.sendBeacon(beaconUrl, blob)) {
-            return;
-        }
-    }
-
-    if (typeof fetch !== 'undefined') {
-        fetch(dsn, {
-            method: 'POST',
-            headers: authHeaders(apiKey),
-            body,
-            keepalive: true,
-        }).catch(() => {
-            persistToRetryQueue(events);
-        });
-    }
+    postJson(
+        normalizeBatchDsn(options.dsn),
+        resolveApiKey(options),
+        JSON.stringify({ events }),
+        () => persistToRetryQueue(events),
+    );
 }
 
 function persistToRetryQueue(events: EventPayload[]): void {

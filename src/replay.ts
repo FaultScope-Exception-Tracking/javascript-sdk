@@ -1,5 +1,6 @@
 import { record } from 'rrweb';
 import { InitOptions, resolveApiKey } from './options';
+import { postJson } from './transport';
 
 export type ReplayOptions = InitOptions;
 
@@ -36,16 +37,7 @@ function flushSegments(options: ReplayOptions) {
     });
 
     try {
-        navigator.sendBeacon?.(url, body) || fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`,
-                'X-FaultScope-Key': apiKey,
-            },
-            body,
-            keepalive: true,
-        });
+        postJson(url, apiKey, body);
     } catch (_) {}
 }
 

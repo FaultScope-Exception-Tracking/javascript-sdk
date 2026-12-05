@@ -1,6 +1,6 @@
 {
   "name": "@faultscope/browser",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Browser SDK for FaultScope",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -15,7 +15,8 @@
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm --dts --minify && tsup src/bundle.ts --format iife --global-name FaultScope --minify --out-dir dist",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run build && node --test test/",
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "faultscope",
